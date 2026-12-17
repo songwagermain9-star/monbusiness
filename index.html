@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>MonBusiness</title>
+<meta name="claude:search" content="Maquette d'application en français pour entrepreneurs : produits, stock, ventes, dépenses, bénéfice, affiches et liens vers les pages sociales.">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--fg:#14211c;--mut:#5a6b64;--line:#d6e0db;--acc:#0b6e4f;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1714;--card:#18231f;--fg:#e8f0ec;--mut:#9db0a8;--line:#2b3a34;--acc:#4cc59a;--on:#06231a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1714;--card:#18231f;--fg:#e8f0ec;--mut:#9db0a8;--line:#2b3a34;--acc:#4cc59a;--on:#06231a;--bad:#ff8a80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding-inline:16px;padding-block:16px 90px}
+main{max-width:480px;margin:auto;display:grid;gap:12px}
+h1,h2{margin:0;font-size:1.3rem}h2{font-size:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;min-width:0}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;box-sizing:border-box}
+button{background:var(--acc);color:var(--on);border:0;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.row>*{min-width:0;overflow-wrap:anywhere}
+.row button{width:auto}
+.big{font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}.bad{color:var(--bad)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:var(--mut);padding:10px 2px;font-size:.78rem}
+nav button[aria-current="true"]{color:var(--acc);text-decoration:underline}
+canvas{width:100%;border-radius:8px}a{color:var(--acc);overflow-wrap:anywhere}
+body{margin:0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav" hidden></nav>
+<script>
+const KEY='monbusiness';
+let S={biz:null,products:[],moves:[],links:[],orders:[]},per='d',tab='home';
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const app=document.getElementById('app'),nav=document.getElementById('nav');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=n=>Math.round(n).toLocaleString('fr-FR')+' FCFA';
+const TYPES={couture:['Couture','Modèle','couture|couturi|tailleur|vêtement|habit|mode','Photographiez chaque tenue finie et publiez-la.'],
+resto:['Restauration','Plat','restau|nourriture|repas|cuisine|pâtiss|gâteau|beignet','Annoncez le menu du jour avant midi.'],
+boutique:['Commerce','Produit','boutique|vend|commerce|magasin','Surveillez le stock de vos meilleures ventes.'],
+service:['Services','Service','coiff|répar|service|salon|lavage|cours','Demandez à chaque client satisfait de vous recommander.'],
+autre:['Activité','Produit','','Notez chaque dépense le jour même.']};
+const detect=t=>Object.keys(TYPES).find(k=>TYPES[k][2]&&new RegExp(TYPES[k][2],'i').test(t))||'autre';
+const sum=t=>S.moves.filter(m=>m.t===t).reduce((a,m)=>a+m.a,0);
+const $=id=>document.getElementById(id),val=id=>$(id).value.trim();
+function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();fn();save();render()}}
+const V={
+home(){const T=TYPES[S.biz.type],r=sum('in'),d=sum('out'),low=S.products.filter(p=>p.q!==null&&p.q<=3);
+app.innerHTML=`<h1>${esc(S.biz.name)}</h1><div class="mut">${T[0]}</div>
+<div class="card"><span class="mut">Bénéfice (revenus moins dépenses)</span><span class="big ${r<d?'bad':''}">${f(r-d)}</span>
+<div class="row"><span>Revenus</span><b>${f(r)}</b></div><div class="row"><span>Dépenses</span><b>${f(d)}</b></div></div>
+<div class="card"><h2>Alertes</h2>${low.length?low.map(p=>`<div class="bad">Stock faible : ${esc(p.n)} (${p.q})</div>`).join(''):'<div class="mut">Aucune alerte.</div>'}</div>
+${S.orders.filter(o=>!o.done&&o.d<=iso(new Date(Date.now()+2*864e5))).map(o=>`<div class="card bad">Livraison proche : ${esc(o.c)}, ${esc(o.w)} (${o.d.split('-').reverse().join('/')})</div>`).join('')}<div class="card"><h2>Conseil</h2><div>${d>r?'Vos dépenses dépassent vos revenus. Vérifiez les plus grosses.':T[3]}</div></div>
+<button class="sec" id="reset">Changer d'activité</button>`;
+$('reset').onclick=()=>{S.biz=null;save();render()}},
+products(){const w=TYPES[S.biz.type][1],stock=S.biz.type!=='service';
+app.innerHTML=`<h1>${w}s</h1><form class="card" id="fp"><input id="n" placeholder="Nom" required><input id="p" type="number" min="0" placeholder="Prix de vente (FCFA)" required>
+${stock?'<input id="q" type="number" min="0" placeholder="Quantité en stock (facultatif)">':''}<button>Ajouter</button></form>
+${S.products.length?S.products.map((p,i)=>`<div class="card"><div class="row"><b>${esc(p.n)}</b><span>${f(p.p)}</span></div><div class="row"><span class="mut">${p.q===null?'':'Stock : '+p.q}</span><span class="row"><button data-s="${i}" ${p.q===0?'disabled':''}>Vendu</button><button class="sec" data-x="${i}">Retirer</button></span></div></div>`).join(''):'<div class="mut">Ajoutez votre premier article ci-dessus.</div>'}`;
+form('fp',()=>S.products.push({n:val('n'),p:+val('p'),q:stock&&val('q')!==''?+val('q'):null}));
+app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const p=S.products[b.dataset.s];if(p.q!==null)p.q--;S.moves.unshift({t:'in',l:'Vente : '+p.n,a:p.p,d:new Date().toLocaleDateString('fr-FR')});save();render()});
+app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.products.splice(b.dataset.x,1);save();render()})},
+money(){app.innerHTML=`<h1>Comptes</h1><form class="card" id="fm"><select id="t"><option value="out">Dépense</option><option value="in">Revenu</option></select><input id="l" placeholder="Motif (ex. transport)" required><input id="a" type="number" min="1" placeholder="Montant (FCFA)" required><input id="dt" type="date" value="${iso(new Date())}" aria-label="Date" required><button>Enregistrer</button></form>
+<div class="card"><div class="row"><span>Total revenus</span><b>${f(sum('in'))}</b></div><div class="row"><span>Total dépenses</span><b>${f(sum('out'))}</b></div></div>
+${S.moves.map((m,i)=>`<div class="card"><div class="row"><span>${esc(m.l)}<br><small class="mut">${m.d}</small></span><b class="${m.t==='out'?'bad':''}">${m.t==='out'?'−':'+'}${f(m.a)}</b><button class="sec" data-x="${i}" aria-label="Supprimer">✕</button></div></div>`).join('')}`;
+form('fm',()=>S.moves.unshift({t:val('t'),l:val('l'),a:+val('a'),d:val('dt').split('-').reverse().join('/')}));
+app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.moves.splice(b.dataset.x,1);save();render()})},
+design(){app.innerHTML=`<h1>Studio affiche</h1><div class="card"><input id="ti" placeholder="Titre (ex. Nouvelle collection)"><input id="de" placeholder="Détail ou prix"><input id="co" type="color" value="#0b6e4f" aria-label="Couleur"><canvas id="c" width="600" height="750"></canvas><div class="mut">Faites une capture d'écran pour partager l'affiche.</div></div>`;
+const c=$('c'),x=c.getContext('2d');
+const wrap=(t,y,s)=>{x.font=`700 ${s}px system-ui,sans-serif`;let l='';for(const ch of t.split(' ')){const n=l?l+' '+ch:ch;if(l&&x.measureText(n).width>500){x.fillText(l,300,y,520);y+=s*1.15;l=ch}else l=n}x.fillText(l,300,y,520)};
+const draw=()=>{x.fillStyle=val('co');x.fillRect(0,0,600,750);x.fillStyle='#fff';x.fillRect(30,30,540,690);x.fillStyle=val('co');x.textAlign='center';wrap(S.biz.name,110,34);x.fillRect(220,150,160,6);wrap(val('ti')||'Votre titre',310,62);x.fillStyle='#222';wrap(val('de')||'Votre offre ici',540,36)};
+['ti','de','co'].forEach(i=>$(i).oninput=draw);draw()},
+pages(){app.innerHTML=`<h1>Mes pages</h1><div class="mut">Pour l'instant, gardez ici les liens de vos pages. L'analyse des commentaires viendra plus tard.</div>
+<form class="card" id="fl"><select id="r"><option>Facebook</option><option>TikTok</option><option>Instagram</option><option>WhatsApp Business</option></select><input id="u" type="url" placeholder="https://…" required><button>Ajouter la page</button></form>
+${S.links.map((l,i)=>`<div class="card"><b>${esc(l.r)}</b><div class="row"><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.u)}</a><button class="sec" data-x="${i}">Retirer</button></div></div>`).join('')}`;
+form('fl',()=>{if(/^https?:\/\//i.test(val('u')))S.links.push({r:val('r'),u:val('u')})});
+app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.links.splice(b.dataset.x,1);save();render()})}};
+const NAMES={home:'Accueil',products:'Articles',money:'Comptes',stats:'Stats',more:'Plus'};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const day=m=>m.d.split('/').reverse().join('-');
+function buckets(){const n=new Date(),out=[];for(let i=per==='m'?5:6;i>=0;i--){let a,b,l;
+if(per==='m'){a=new Date(n.getFullYear(),n.getMonth()-i,1);b=new Date(n.getFullYear(),n.getMonth()-i+1,0);l=a.toLocaleDateString('fr-FR',{month:'short'})}
+else{const step=per==='w'?7:1;b=new Date(n.getFullYear(),n.getMonth(),n.getDate()-i*step);a=new Date(b.getFullYear(),b.getMonth(),b.getDate()-step+1);l=a.getDate()+'/'+(a.getMonth()+1)}
+const ms=S.moves.filter(m=>day(m)>=iso(a)&&day(m)<=iso(b)),t=k=>ms.filter(m=>m.t===k).reduce((x,m)=>x+m.a,0);out.push({l,r:t('in'),d:t('out')})}return out}
+V.stats=()=>{const B=buckets(),max=Math.max(1,...B.flatMap(b=>[b.r,b.d])),w=350/B.length;
+app.innerHTML=`<h1>Statistiques</h1><select id="per" aria-label="Période"><option value="d">7 derniers jours</option><option value="w">7 dernières semaines</option><option value="m">6 derniers mois</option></select>
+<div class="card"><div><span style="color:var(--acc)">■ Revenus</span> &nbsp; <span class="bad">■ Dépenses</span></div><div class="mut">Maximum : ${f(max===1?0:max)}</div>
+<svg viewBox="0 0 350 170" role="img" aria-label="Évolution des revenus et dépenses">${B.map((b,i)=>`<rect x="${i*w+w*.14}" y="${150-b.r/max*140}" width="${w*.34}" height="${b.r/max*140}" fill="var(--acc)"/><rect x="${i*w+w*.52}" y="${150-b.d/max*140}" width="${w*.34}" height="${b.d/max*140}" fill="var(--bad)"/><text x="${i*w+w/2}" y="166" font-size="11" text-anchor="middle" fill="var(--mut)">${b.l}</text>`).join('')}<line x1="0" x2="350" y1="150" y2="150" stroke="var(--line)"/></svg></div>
+<div class="card" style="overflow-x:auto"><table style="width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.85rem"><tr><th style="text-align:left">Début</th><th>Revenus</th><th>Dépenses</th><th>Bénéfice</th></tr>${B.map(b=>`<tr><td style="text-align:left">${b.l}</td><td>${b.r.toLocaleString('fr-FR')}</td><td>${b.d.toLocaleString('fr-FR')}</td><td class="${b.r<b.d?'bad':''}">${(b.r-b.d).toLocaleString('fr-FR')}</td></tr>`).join('')}</table></div>`;
+$('per').value=per;$('per').onchange=()=>{per=val('per');render()}};
+const back=()=>`<button class="sec" id="bk">← Retour</button>`,bind=()=>$('bk').onclick=()=>{tab='more';render()};
+V.more=()=>{const L={orders:'Clients et commandes',assistant:'Assistant',comments:'Analyser des commentaires',design:'Studio affiche',pages:'Mes pages'};
+app.innerHTML='<h1>Plus</h1>'+Object.keys(L).map(k=>`<button class="sec" data-g="${k}">${L[k]}</button>`).join('');
+app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{tab=b.dataset.g;render()})};
+V.orders=()=>{app.innerHTML=back()+`<h1>Clients et commandes</h1><form class="card" id="fo"><input id="cl" placeholder="Nom du client" required><input id="tel" type="tel" placeholder="Téléphone (facultatif)"><input id="w" placeholder="Commande (mesures, détails…)" required><input id="od" type="date" aria-label="Date de livraison" required><button>Ajouter</button></form>`+
+S.orders.map((o,i)=>`<div class="card"><b>${esc(o.c)} ${esc(o.tel)}</b><div>${esc(o.w)}</div><div class="row"><span class="mut">${o.d.split('-').reverse().join('/')} ${o.done?'· livrée':''}</span><span class="row">${o.done?'':`<button data-ok="${i}">Livrée</button>`}<button class="sec" data-x="${i}">Retirer</button></span></div></div>`).join('');bind();
+form('fo',()=>S.orders.push({c:val('cl'),tel:val('tel'),w:val('w'),d:val('od')}));
+app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{S.orders[b.dataset.ok].done=true;save();render()});
+app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.orders.splice(b.dataset.x,1);save();render()})};
+V.assistant=()=>{const r=sum('in'),d=sum('out'),top=S.moves.filter(m=>m.t==='out').sort((a,b)=>b.a-a.a)[0];
+const Q={'Combien ai-je gagné ?':`Revenus ${f(r)}, dépenses ${f(d)}, bénéfice ${f(r-d)}.`,
+'Ma plus grosse dépense ?':top?`${top.l} : ${f(top.a)}.`:'Aucune dépense enregistrée.',
+'Que dois-je réapprovisionner ?':S.products.filter(p=>p.q!==null&&p.q<=3).map(p=>p.n+' ('+p.q+')').join(', ')||'Rien pour le moment.',
+'Une idée marketing ?':TYPES[S.biz.type][3]+' Proposez aussi une offre limitée à la fin de la semaine.'};
+app.innerHTML=back()+`<h1>Assistant</h1>${Object.keys(Q).map((q,i)=>`<button class="sec" data-q="${i}">${q}</button>`).join('')}<div class="card" id="rep" aria-live="polite">Choisissez une question.</div>`;bind();
+app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>$('rep').textContent=Object.values(Q)[b.dataset.q])};
+V.comments=()=>{app.innerHTML=back()+`<h1>Commentaires</h1><div class="mut">Collez les commentaires reçus, un par ligne. Le tri repose sur des mots-clés et peut se tromper.</div><textarea id="tx" rows="6" aria-label="Commentaires"></textarea><button id="go">Analyser</button><div id="res"></div>`;bind();
+const K={'Demandes':/prix|combien|dispo|commande|je veux|livr|\?/i,'Mécontentements':/cher|retard|mauvais|déçu|nul|problème|jamais reçu|pas (bon|content)/i,'Compliments':/merci|super|magnifique|j'adore|bravo|excellent|très (beau|bon)/i};
+$('go').onclick=()=>{const L=val('tx').split('\n').filter(x=>x.trim());$('res').innerHTML=Object.entries(K).map(([n,re])=>{const h=L.filter(x=>re.test(x));return `<div class="card"><h2>${n} : ${h.length}</h2>${h.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`}).join('')}};
+for(const k of ['design','pages']){const g=V[k];V[k]=()=>{g();app.insertAdjacentHTML('afterbegin',back());bind()}}
+function render(){nav.hidden=!S.biz;
+if(!S.biz){app.innerHTML=`<h1>MonBusiness</h1><form class="card" id="fb"><input id="n" placeholder="Nom de votre entreprise" required><textarea id="d" rows="3" placeholder="Décrivez votre activité (ex. je couds des vêtements)" required></textarea><button>Commencer</button></form>`;
+form('fb',()=>{S.biz={name:val('n'),type:detect(val('d'))};tab='home'});return}
+nav.innerHTML=Object.keys(NAMES).map(k=>`<button data-k="${k}" aria-current="${k===tab||(k==='more'&&!NAMES[tab])}">${NAMES[k]}</button>`).join('');
+nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;render();scrollTo(0,0)});V[tab]()}
+render();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
